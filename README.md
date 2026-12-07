@@ -1,5 +1,37 @@
 # Kaleido Backend Engineering Challenge
 
+## Overview
+This Go microservice is meant to function as a work order "track and trace" application, utilizing an ERC721 smart contract to tokenize work orders as NFTs and provide visibility into the status and ownership of any given work order.  
+
+As work orders are created and transition between statuses, two types of events are recorded:  
+* NFT events
+  * Minting, ownership transfer, burning
+* Audit events 
+  * Updates to work order fields (i.e. priority, category, status, etc.)
+
+These events are tracked in PostgreSQL and reconciled with Besu node transactions to ensure sync between the blockchain node and the application.
+
+## Interacting with Work Orders
+
+###  Work Order Creation (POST `/api/v1/work-orders`)
+Straight-forward; creates a work order, creates audit and NFT events, mints the work order's NFT, and assigns ownership to the application
+
+### Work Order Updates/Assignment (PATCH `/api/v1/work-orders/<id>`)
+Once created, work orders transition through a series of [status values](#work-order-status-lifecycle) to represent current state. The `assigned` status triggers ownership transfer of the underlying NFT.
+
+### Work Order Closing (PATCH `/api/v1/work-orders/<id>`, status `closed`)
+The `closed` status is the single terminal status of the work order lifecycle. Once a work order reaches this status, the underlying NFT is burned and closing audit/NFT events tracked in PostgreSQL.
+
+## Work Order Status Lifecycle
+The below diagram gives a rough outline of available status values given a work order's current status.
+
+ ![Status Flow Diagram](/images/status-diagram.png)
+
+> [!IMPORTANT] The `assigned` status is different from all others in that it cannot be directly defined by passing the status to the PATCH API. To reach this status, the work order must have an `assignee_id` specified in the PATCH request body. If running locally, you can use the GET `/users` API to get a list of valid assignee IDs (there are two configured locally at the moment: one to represent the admin user, and one to represent a maintenance provider). This status triggers ownership transfer in the underlying NFT, and therefore requires a valid UUID from a user mapped to a valid ETH account address.
+
+## ERD 
+ ![Database Relationship Diagram](/images/erd-diagram.png)
+
 ## Prerequisites
 * [Docker with Docker Compose v2.23.1 or later](https://docs.docker.com/compose/install/)
 * [Foundry](https://www.getfoundry.sh/introduction/installation)
@@ -15,20 +47,6 @@
 
 ### Build
 `make build`
-
-
-## Work Order Status Lifecycle
-Work orders are advanced through their lifecycle via status updates from the PATCH API**  
-Each work order has an underlying ERC-721 NFT that is owned by the work order's assignee. Initially, the work order belongs to the application itself, but will be transferred to the assignee's wallet once one is designated. Key status transitions are 'submitted' (NFT minting), 'assigned' (transfer of ownership), and 'closed' (burning).
-  
- The below diagram gives a rough outline of available status values given a work order's current status.
-
- ![Status Flow Diagram](/images/status-diagram.png)
-
-**Note that the 'assigned' status value is an exception; work orders must have an `assignee_id` designated to pass the work order and underlying NFT to another user/wallet.
-
-## ERD 
- ![Database Relationship Diagram](/images/erd-diagram.png)
 
 ## Local Development
 The API's Swagger interface is available at http://localhost:8080/swagger/index.html.
