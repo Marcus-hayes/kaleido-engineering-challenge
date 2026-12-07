@@ -27,7 +27,9 @@ The below diagram gives a rough outline of available status values given a work 
 
  ![Status Flow Diagram](/images/status-diagram.png)
 
-> [!IMPORTANT] The `assigned` status is different from all others in that it cannot be directly defined by passing the status to the PATCH API. To reach this status, the work order must have an `assignee_id` specified in the PATCH request body. If running locally, you can use the GET `/users` API to get a list of valid assignee IDs (there are two configured locally at the moment: one to represent the admin user, and one to represent a maintenance provider). This status triggers ownership transfer in the underlying NFT, and therefore requires a valid UUID from a user mapped to a valid ETH account address.
+> The `assigned` status is different from all others in that it cannot be directly defined by passing the status to the PATCH API. To reach this status, the work order must have an `assignee_id` specified in the PATCH request body. 
+
+> If running locally, you can use the GET `/users` API to get a list of valid assignee IDs (there are two configured locally at the moment: one to represent the admin user, and one to represent a maintenance provider). This status triggers ownership transfer in the underlying NFT, and therefore requires a valid UUID from a user mapped to a valid ETH account address.
 
 ## ERD 
  ![Database Relationship Diagram](/images/erd-diagram.png)
