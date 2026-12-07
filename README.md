@@ -4,8 +4,11 @@
 * [Docker with Docker Compose v2.23.1 or later](https://docs.docker.com/compose/install/)
 * [Foundry](https://www.getfoundry.sh/introduction/installation)
 * OpenZeppelin v5.6.1
-  * `forge install OpenZeppelin/openzeppelin-contracts@v5.6.1`
-* [Go v1.27.4](https://go.dev/)
+  * ``` 
+    cd contracts
+    forge install OpenZeppelin/openzeppelin-contracts@v5.6.1
+    ```
+ * [Go v1.27.4](https://go.dev/)
 * Bash/Make
 * An .env file
   * .env.example is provided, feel free to just copy-paste-rename it to .env
