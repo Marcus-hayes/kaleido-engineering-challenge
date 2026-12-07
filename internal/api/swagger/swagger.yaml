@@ -1,0 +1,302 @@
+basePath: /api/v1
+definitions:
+  common.ErrorResponse:
+    properties:
+      error:
+        type: string
+    type: object
+  user.User:
+    properties:
+      email:
+        type: string
+      id:
+        type: string
+    type: object
+  workorder.Category:
+    enum:
+    - hvac
+    - plumbing
+    - electrical
+    - roofing
+    - appliance
+    - general
+    type: string
+    x-enum-varnames:
+    - CategoryHVAC
+    - CategoryPlumbing
+    - CategoryElectrical
+    - CategoryRoofing
+    - CategoryAppliance
+    - CategoryGeneral
+  workorder.CreateRequest:
+    properties:
+      category:
+        enum:
+        - plumbing
+        - electrical
+        - hvac
+        - appliance
+        - general
+        type: string
+      description:
+        type: string
+      priority:
+        enum:
+        - low
+        - medium
+        - high
+        - urgent
+        type: string
+      property_address:
+        type: string
+      title:
+        type: string
+    required:
+    - category
+    - description
+    - priority
+    - property_address
+    - title
+    type: object
+  workorder.ListResponse:
+    properties:
+      results:
+        items:
+          $ref: '#/definitions/workorder.Response'
+        type: array
+    type: object
+  workorder.Priority:
+    enum:
+    - low
+    - normal
+    - high
+    - urgent
+    type: string
+    x-enum-varnames:
+    - PriorityLow
+    - PriorityNormal
+    - PriorityHigh
+    - PriorityUrgent
+  workorder.Response:
+    properties:
+      assignee_id:
+        type: string
+      category:
+        example: plumbing
+        type: string
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      priority:
+        example: high
+        type: string
+      property_address:
+        type: string
+      status:
+        example: submitted
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  workorder.Status:
+    enum:
+    - submitted
+    - in_review
+    - assigned
+    - in_progress
+    - completed
+    - closed
+    - reopened
+    type: string
+    x-enum-varnames:
+    - StatusSubmitted
+    - StatusInReview
+    - StatusAssigned
+    - StatusInProgress
+    - StatusCompleted
+    - StatusClosed
+    - StatusReopened
+  workorder.UpdateInput:
+    properties:
+      assignee_id:
+        type: string
+      category:
+        $ref: '#/definitions/workorder.Category'
+      description:
+        type: string
+      priority:
+        $ref: '#/definitions/workorder.Priority'
+      status:
+        $ref: '#/definitions/workorder.Status'
+      title:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: |-
+    API for managing property maintenance work orders.
+    Supports work order creation, retrieval, listing, and updates.
+  title: Property Maintenance API
+  version: "1.0"
+paths:
+  /users:
+    get:
+      description: Returns all users with their IDs and email addresses.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/user.User'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List users
+      tags:
+      - Users
+  /work-orders:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves all work orders.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/workorder.ListResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+      summary: List work orders
+      tags:
+      - Work Orders
+    post:
+      consumes:
+      - application/json
+      description: Creates a new property maintenance work order.
+      parameters:
+      - description: Work order details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/workorder.CreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/workorder.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+      summary: Create a work order
+      tags:
+      - Work Orders
+  /work-orders/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a work order by its UUID.
+      parameters:
+      - description: Work order UUID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/workorder.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+      summary: Get a work order
+      tags:
+      - Work Orders
+    patch:
+      consumes:
+      - application/json
+      description: |-
+        Partially updates an existing work order.
+        Only fields supplied in the request body are updated.
+      parameters:
+      - description: Work order UUID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Work order fields to update
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/workorder.UpdateInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/workorder.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/common.ErrorResponse'
+      summary: Update a work order
+      tags:
+      - Work Orders
+schemes:
+- http
+swagger: "2.0"
