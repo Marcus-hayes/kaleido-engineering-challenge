@@ -2,116 +2,20 @@ package workorder
 
 import (
 	"math/big"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-type Status string
-
 const (
-	StatusSubmitted  Status = "submitted"
-	StatusInReview   Status = "in_review"
-	StatusAssigned   Status = "assigned"
-	StatusInProgress Status = "in_progress"
-	StatusCompleted  Status = "completed"
-	StatusClosed     Status = "closed"
-	StatusReopened   Status = "reopened"
+	StatusSubmitted  string = "submitted"
+	StatusInReview   string = "in_review"
+	StatusAssigned   string = "assigned"
+	StatusInProgress string = "in_progress"
+	StatusCompleted  string = "completed"
+	StatusClosed     string = "closed"
+	StatusReopened   string = "reopened"
 )
-
-func (s Status) IsValid() bool {
-	switch s {
-	case StatusSubmitted,
-		StatusInReview,
-		StatusAssigned,
-		StatusInProgress,
-		StatusCompleted,
-		StatusClosed,
-		StatusReopened:
-		return true
-	default:
-		return false
-	}
-}
-
-func (s Status) CanTransition(to Status) bool {
-	transitions := map[Status][]Status{
-		StatusSubmitted: {
-			StatusInReview,
-			StatusClosed,
-		},
-		StatusInReview: {
-			StatusAssigned,
-			StatusClosed,
-		},
-		StatusAssigned: {
-			StatusAssigned,
-			StatusInProgress,
-			StatusClosed,
-		},
-		StatusInProgress: {
-			StatusCompleted,
-			StatusClosed,
-		},
-		StatusCompleted: {
-			StatusClosed,
-			StatusReopened,
-		},
-		StatusReopened: {
-			StatusInReview,
-			StatusClosed,
-		},
-	}
-
-	return slices.Contains(transitions[s], to)
-}
-
-type Category string
-
-const (
-	CategoryHVAC       Category = "hvac"
-	CategoryPlumbing   Category = "plumbing"
-	CategoryElectrical Category = "electrical"
-	CategoryRoofing    Category = "roofing"
-	CategoryAppliance  Category = "appliance"
-	CategoryGeneral    Category = "general"
-)
-
-func (c Category) IsValid() bool {
-	switch c {
-	case CategoryHVAC,
-		CategoryPlumbing,
-		CategoryElectrical,
-		CategoryRoofing,
-		CategoryAppliance,
-		CategoryGeneral:
-		return true
-	default:
-		return false
-	}
-}
-
-type Priority string
-
-const (
-	PriorityLow    Priority = "low"
-	PriorityNormal Priority = "normal"
-	PriorityHigh   Priority = "high"
-	PriorityUrgent Priority = "urgent"
-)
-
-func (p Priority) IsValid() bool {
-	switch p {
-	case PriorityLow,
-		PriorityNormal,
-		PriorityHigh,
-		PriorityUrgent:
-		return true
-	default:
-		return false
-	}
-}
 
 type WorkOrder struct {
 	ID              uuid.UUID  `json:"id"`
@@ -119,9 +23,9 @@ type WorkOrder struct {
 	AssigneeID      *uuid.UUID `json:"assignee_id,omitempty"`
 	Title           string     `json:"title"`
 	Description     string     `json:"description"`
-	Category        Category   `json:"category"`
-	Priority        Priority   `json:"priority"`
-	Status          Status     `json:"status"`
+	Category        string     `json:"category"`
+	Priority        string     `json:"priority"`
+	Status          string     `json:"status"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 	TokenID         *big.Int   `json:"token_id"`
@@ -129,37 +33,19 @@ type WorkOrder struct {
 
 type CreateRequest struct {
 	PropertyAddress string `json:"property_address" binding:"required"`
-	Title           string `json:"title" binding:"required"`
+	Title           string `json:"title" binding:"required,min=3,max=50"`
 	Description     string `json:"description" binding:"required"`
-
-	Category string `json:"category" binding:"required" enums:"plumbing,electrical,hvac,appliance,general"`
-	Priority string `json:"priority" binding:"required" enums:"low,medium,high,urgent"`
+	Category        string `json:"category" binding:"required,oneof=plumbing electrical hvac appliance general"`
+	Priority        string `json:"priority" binding:"required,oneof=low medium high urgent"`
 }
 
 type UpdateRequest struct {
-	Title       string    `json:"title" binding:"min=3,max=255"`
-	Description string    `json:"description"`
-	Category    *Category `json:"category" enums:"plumbing,electrical,hvac,appliance,general"`
-	Priority    *Priority `json:"priority" enums:"low,medium,high,urgent"`
-	Status      *Status   `json:"status" enums:"open,in_review,assigned,in_progress,completed,reopened,closed"`
-	AssigneeID  *string   `json:"assignee_id"`
-}
-
-type CreateInput struct {
-	PropertyAddress string
-	Title           string
-	Description     string
-	Category        Category
-	Priority        Priority
-}
-
-type UpdateInput struct {
-	Title       *string    `json:"title,omitempty"`
+	Title       *string    `json:"title,omitempty" binding:"omitnil,min=3,max=50"`
 	Description *string    `json:"description,omitempty"`
-	Status      *Status    `json:"status,omitempty"`
-	Category    *Category  `json:"category,omitempty"`
-	Priority    *Priority  `json:"priority,omitempty"`
-	AssigneeID  *uuid.UUID `json:"assignee_id,omitempty"`
+	Category    *string    `json:"category,omitempty" binding:"omitnil,oneof=plumbing electrical hvac appliance general"`
+	Priority    *string    `json:"priority,omitempty" binding:"omitnil,oneof=low medium high urgent"`
+	Status      *string    `json:"status,omitempty" binding:"omitnil,oneof=submitted in_review in_progress completed reopened closed"`
+	AssigneeID  *uuid.UUID `json:"assignee_id,omitempty" binding:"omitnil,uuid"`
 }
 
 type Response struct {

@@ -2,3 +2,8 @@
 .env.*
 !.env.example
 .vscode/
+contracts/*
+
+!contracts/src/
+!contracts/test/
+!contracts/script/

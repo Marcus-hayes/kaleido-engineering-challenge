@@ -40,6 +40,10 @@ func (s *Service) CreateEvent(ctx context.Context, tx pgx.Tx, event Event) (*Eve
 		return nil, nil, errors.New("event details must be valid JSON")
 	}
 
+	if err := s.repo.CreateEvent(ctx, tx, event); err != nil {
+		return nil, nil, fmt.Errorf("persist audit event: %w", err)
+	}
+
 	contractEventType, err := blockchain.ParseEventType(event.EventType)
 	if err != nil {
 		return nil, nil, err
@@ -51,10 +55,6 @@ func (s *Service) CreateEvent(ctx context.Context, tx pgx.Tx, event Event) (*Eve
 	}
 
 	payloadHash := crypto.Keccak256Hash(hashInput)
-
-	if err := s.repo.CreateEvent(ctx, tx, event); err != nil {
-		return nil, nil, fmt.Errorf("persist audit event: %w", err)
-	}
 
 	payload := BlockchainPayload{
 		EventID:           event.ID,

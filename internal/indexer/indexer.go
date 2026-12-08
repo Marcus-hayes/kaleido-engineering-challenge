@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/Marcus-hayes/kaleido-engineering-challenge/internal/config"
-	"github.com/Marcus-hayes/kaleido-engineering-challenge/pkg/contracts"
+	"github.com/Marcus-hayes/kaleido-engineering-challenge/internal/contracts"
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"

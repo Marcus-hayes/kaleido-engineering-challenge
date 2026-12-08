@@ -197,7 +197,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/workorder.UpdateInput"
+                            "$ref": "#/definitions/workorder.UpdateRequest"
                         }
                     }
                 ],
@@ -246,6 +246,12 @@ const docTemplate = `{
         "common.ErrorResponse": {
             "type": "object",
             "properties": {
+                "details": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "error": {
                     "type": "string"
                 }
@@ -261,25 +267,6 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
-        },
-        "workorder.Category": {
-            "type": "string",
-            "enum": [
-                "hvac",
-                "plumbing",
-                "electrical",
-                "roofing",
-                "appliance",
-                "general"
-            ],
-            "x-enum-varnames": [
-                "CategoryHVAC",
-                "CategoryPlumbing",
-                "CategoryElectrical",
-                "CategoryRoofing",
-                "CategoryAppliance",
-                "CategoryGeneral"
-            ]
         },
         "workorder.CreateRequest": {
             "type": "object",
@@ -317,7 +304,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "title": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 50,
+                    "minLength": 3
                 }
             }
         },
@@ -331,21 +320,6 @@ const docTemplate = `{
                     }
                 }
             }
-        },
-        "workorder.Priority": {
-            "type": "string",
-            "enum": [
-                "low",
-                "normal",
-                "high",
-                "urgent"
-            ],
-            "x-enum-varnames": [
-                "PriorityLow",
-                "PriorityNormal",
-                "PriorityHigh",
-                "PriorityUrgent"
-            ]
         },
         "workorder.Response": {
             "type": "object",
@@ -386,47 +360,49 @@ const docTemplate = `{
                 }
             }
         },
-        "workorder.Status": {
-            "type": "string",
-            "enum": [
-                "submitted",
-                "in_review",
-                "assigned",
-                "in_progress",
-                "completed",
-                "closed",
-                "reopened"
-            ],
-            "x-enum-varnames": [
-                "StatusSubmitted",
-                "StatusInReview",
-                "StatusAssigned",
-                "StatusInProgress",
-                "StatusCompleted",
-                "StatusClosed",
-                "StatusReopened"
-            ]
-        },
-        "workorder.UpdateInput": {
+        "workorder.UpdateRequest": {
             "type": "object",
             "properties": {
                 "assignee_id": {
                     "type": "string"
                 },
                 "category": {
-                    "$ref": "#/definitions/workorder.Category"
+                    "type": "string",
+                    "enum": [
+                        "plumbing",
+                        "electrical",
+                        "hvac",
+                        "appliance",
+                        "general"
+                    ]
                 },
                 "description": {
                     "type": "string"
                 },
                 "priority": {
-                    "$ref": "#/definitions/workorder.Priority"
+                    "type": "string",
+                    "enum": [
+                        "low",
+                        "medium",
+                        "high",
+                        "urgent"
+                    ]
                 },
                 "status": {
-                    "$ref": "#/definitions/workorder.Status"
+                    "type": "string",
+                    "enum": [
+                        "submitted",
+                        "in_review",
+                        "in_progress",
+                        "completed",
+                        "reopened",
+                        "closed"
+                    ]
                 },
                 "title": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 50,
+                    "minLength": 3
                 }
             }
         }

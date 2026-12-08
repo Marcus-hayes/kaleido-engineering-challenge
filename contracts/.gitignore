@@ -1,20 +1,25 @@
-# Compiler files
-cache/
+# Foundry dependencies
+lib/
+
+# Build artifacts
 out/
+cache/
 
-# Commonly ignored directories
-.logs/
-.ignore/
+# Coverage reports
+lcov.info
+coverage/
+coverage.json
 
-# Ignores development broadcast logs
-!/broadcast
-/broadcast/*/31337/
-/broadcast/**/dry-run/
-
-# Docs
-docs/
-
-# Dotenv file
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# Local development
+broadcast/
+
+# Operating system / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -45,10 +45,10 @@ build-contracts:
 	forge clean; \
 	forge build; \
 	echo "Generating Go contract bindings..."; \
-	forge inspect WorkOrderAudit abi --json > ../pkg/contracts/work_order_audit.abi; \
-	abigen --abi ../pkg/contracts/work_order_audit.abi --pkg contracts --type WorkOrderAudit --out ../pkg/contracts/work_order_audit.go; \
-	forge inspect WorkOrderNFT abi --json > ../pkg/contracts/work_order_nft.abi; \
-	abigen --abi ../pkg/contracts/work_order_nft.abi --pkg contracts --type WorkOrderNFT --out ../pkg/contracts/work_order_nft.go;
+	forge inspect WorkOrderAudit abi --json > ../internal/contracts/work_order_audit.abi; \
+	abigen --abi ../internal/contracts/work_order_audit.abi --pkg contracts --type WorkOrderAudit --out ../internal/contracts/work_order_audit.go; \
+	forge inspect WorkOrderNFT abi --json > ../internal/contracts/work_order_nft.abi; \
+	abigen --abi ../internal/contracts/work_order_nft.abi --pkg contracts --type WorkOrderNFT --out ../internal/contracts/work_order_nft.go;
 
 init-besu: build-contracts
 	@set -eu; \
