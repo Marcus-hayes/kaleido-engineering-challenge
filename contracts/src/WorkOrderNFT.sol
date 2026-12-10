@@ -109,13 +109,13 @@ contract WorkOrderNFT is ERC721, Ownable, ReentrancyGuard {
         tokenIdByWorkOrder[workOrderId] = tokenId;
         workOrderIdByTokenId[tokenId] = workOrderId;
 
-        _safeMint(recipient, tokenId);
-
         emit WorkOrderNFTMinted(
             workOrderId,
             tokenId,
             recipient
         );
+
+        _safeMint(recipient, tokenId);
 
         return tokenId;
     }
@@ -125,12 +125,13 @@ contract WorkOrderNFT is ERC721, Ownable, ReentrancyGuard {
             revert InvalidRecipient();
         }
         address currentOwner = ownerOf(tokenId);
+        // Where's the event?
 
         _transfer(currentOwner, recipient, tokenId);
     }
 
     function burnWorkOrder(uint256 tokenId) external onlyAuthorizedBurners {
-        // Reverts if the token does not exist.
+        // Where's the event?
         ownerOf(tokenId);
         _burn(tokenId);
     }

@@ -34,47 +34,16 @@ func NewRepository(db *pgxpool.Pool) *PostgresRepository {
 }
 
 func (r *PostgresRepository) Get(ctx context.Context, id uuid.UUID) (*WorkOrder, error) {
-	query := `
-        SELECT
-            id,
-            property_address,
-            title,
-            description,
-            category,
-            priority,
-            status,
-            assignee_id,
-            created_at,
-            updated_at,
-			token_id
-        FROM work_orders
-        WHERE id = $1
-    `
-
-	var order WorkOrder
-	var tokenID pgtype.Numeric
-	err := r.db.QueryRow(ctx, query, id).Scan(
-		&order.ID,
-		&order.PropertyAddress,
-		&order.Title,
-		&order.Description,
-		&order.Category,
-		&order.Priority,
-		&order.Status,
-		&order.AssigneeID,
-		&order.CreatedAt,
-		&order.UpdatedAt,
-		&tokenID,
-	)
-
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
-	}
+	tx, err := r.db.Begin(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("get work order: %w", err)
+		return nil, fmt.Errorf("begin get transaction: %w", err)
 	}
-	order.TokenID = new(big.Int).Set(tokenID.Int)
-	return &order, nil
+	defer tx.Rollback(ctx)
+	order, err := r.GetForUpdate(ctx, tx, id)
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit get transaction: %w", err)
+	}
+	return order, nil
 }
 
 func (r *PostgresRepository) GetForUpdate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*WorkOrder, error) {
@@ -116,11 +85,11 @@ func (r *PostgresRepository) GetForUpdate(ctx context.Context, tx pgx.Tx, id uui
 		return nil, ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("get work order for update: %w", err)
+		return nil, fmt.Errorf("get work order: %w", err)
 	}
 	order.TokenID = new(big.Int)
 	if _, ok := order.TokenID.SetString(*tokenID, 10); !ok {
-		return nil, fmt.Errorf("invalid NFT token ID: %s", *tokenID)
+		return nil, fmt.Errorf("invalid token ID: %s", *tokenID)
 	}
 	return &order, nil
 }

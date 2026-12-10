@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Marcus-hayes/kaleido-engineering-challenge/pkg"
-	"github.com/Marcus-hayes/kaleido-engineering-challenge/pkg/contracts"
+	"github.com/Marcus-hayes/kaleido-engineering-challenge/internal/contracts"
 	"github.com/ethereum/go-ethereum/accounts/abi/bind"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -130,28 +130,28 @@ func (s *TransactionService) RecordWorkOrderEvent(ctx context.Context, eventID u
 
 func ParseEventType(eventType string) (EventType, error) {
 	switch eventType {
-	case "work_order.created":
+	case "created":
 		return EventCreated, nil
 
-	case "work_order.in_review":
+	case "in_review":
 		return EventInReview, nil
 
-	case "work_order.updated":
+	case "updated":
 		return EventUpdated, nil
 
-	case "work_order.assigned":
+	case "assigned":
 		return EventAssigned, nil
 
-	case "work_order.started":
+	case "started":
 		return EventStarted, nil
 
-	case "work_order.completed":
+	case "completed":
 		return EventCompleted, nil
 
-	case "work_order.reopened":
+	case "reopened":
 		return EventReopened, nil
 
-	case "work_order.closed":
+	case "closed":
 		return EventClosed, nil
 
 	default:

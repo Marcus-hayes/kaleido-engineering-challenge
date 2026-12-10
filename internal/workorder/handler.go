@@ -33,22 +33,14 @@ func NewHandler(service *Service) *Handler {
 //	 @Failure      500 {object} common.ErrorResponse
 //	 @Router       /work-orders [post]
 func (h *Handler) Create(c *gin.Context) {
-	var req CreateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var input CreateRequest
+	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, common.ErrorResponse{
-			Error: "invalid request body",
+			Error:   "invalid request body",
+			Details: common.FormatValidationErrors(err),
 		})
 		return
 	}
-
-	input := CreateInput{
-		PropertyAddress: req.PropertyAddress,
-		Title:           req.Title,
-		Description:     req.Description,
-		Category:        Category(req.Category),
-		Priority:        Priority(req.Priority),
-	}
-
 	order, err := h.service.Create(c.Request.Context(), input)
 	if err != nil {
 		if errors.Is(err, ErrInvalidInput) {
@@ -130,16 +122,14 @@ func (h *Handler) List(c *gin.Context) {
 	}
 
 	response := ListResponse{
-		Results: make([]Response, 0, len(orders)),
+		make([]Response, 0),
 	}
-
 	for _, order := range orders {
 		response.Results = append(
 			response.Results,
 			order.ToResponse(),
 		)
 	}
-
 	c.JSON(http.StatusOK, response)
 }
 
@@ -152,7 +142,7 @@ func (h *Handler) List(c *gin.Context) {
 //		@Accept			json
 //		@Produce		json
 //		@Param			id		path		string					true	"Work order UUID"	Format(uuid)
-//		@Param			request	body		UpdateInput	true	"Work order fields to update"
+//		@Param			request	body		UpdateRequest	true	"Work order fields to update"
 //	 @Success      200 {object} Response
 //	 @Failure      400 {object} common.ErrorResponse
 //	 @Failure      403 {object} common.ErrorResponse
@@ -161,10 +151,11 @@ func (h *Handler) List(c *gin.Context) {
 //	 @Failure      500 {object} common.ErrorResponse
 //	 @Router       /work-orders/{id} [patch]
 func (h *Handler) Update(c *gin.Context) {
-	var input UpdateInput
+	var input UpdateRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, common.ErrorResponse{
-			Error: "invalid request body",
+			Error:   "invalid request body",
+			Details: common.FormatValidationErrors(err),
 		})
 		return
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -12,7 +13,6 @@ import (
 	"github.com/Marcus-hayes/kaleido-engineering-challenge/internal/audit"
 	"github.com/Marcus-hayes/kaleido-engineering-challenge/internal/outbox"
 	"github.com/Marcus-hayes/kaleido-engineering-challenge/internal/user"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -53,19 +53,7 @@ func (s *Service) List(ctx context.Context) ([]WorkOrder, error) {
 	return s.repo.List(ctx)
 }
 
-func (s *Service) Create(ctx context.Context, input CreateInput) (*WorkOrder, error) {
-	input.Category = Category(
-		strings.ToLower(strings.TrimSpace(string(input.Category))),
-	)
-
-	input.Priority = Priority(
-		strings.ToLower(strings.TrimSpace(string(input.Priority))),
-	)
-
-	if !input.Category.IsValid() || !input.Priority.IsValid() || strings.TrimSpace(input.Title) == "" {
-		return nil, ErrInvalidInput
-	}
-
+func (s *Service) Create(ctx context.Context, input CreateRequest) (*WorkOrder, error) {
 	order := &WorkOrder{
 		ID:              uuid.New(),
 		PropertyAddress: input.PropertyAddress,
@@ -93,24 +81,26 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*WorkOrder, er
 	event := audit.Event{
 		ID:          uuid.New(),
 		WorkOrderID: order.ID,
-		EventType:   "work_order.created",
+		EventType:   "created",
 		FromStatus:  nil,
 		ToStatus:    (*string)(&order.Status),
 		Details:     orderBytes,
 	}
 
-	blockChainPayload, err := s.recordEvent(ctx, tx, event)
+	// TODO: We don't need the audit event to generate this payload. Move from audit to outbox
+	_, blockchainPayload, err := s.auditSvc.CreateEvent(ctx, tx, event)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create create audit event: %w", err)
 	}
+
 	// Mint NFT event
 	nftOutboxPayload := outbox.Input{
 		Operation:         outbox.OutboxOperationNFTMint,
 		EventID:           uuid.New(),
-		WorkOrderID:       blockChainPayload.WorkOrderID,
-		EventType:         blockChainPayload.EventType,
-		ContractEventType: blockChainPayload.ContractEventType,
-		PayloadHash:       blockChainPayload.PayloadHash,
+		WorkOrderID:       blockchainPayload.WorkOrderID,
+		EventType:         blockchainPayload.EventType,
+		ContractEventType: blockchainPayload.ContractEventType,
+		PayloadHash:       blockchainPayload.PayloadHash,
 	}
 
 	if err := s.outboxSvc.CreateEvent(ctx, tx, nftOutboxPayload); err != nil {
@@ -124,7 +114,7 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*WorkOrder, er
 	return order, nil
 }
 
-func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (*WorkOrder, error) {
+func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateRequest) (*WorkOrder, error) {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("begin update work order: %w", err)
@@ -137,35 +127,18 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (
 	}
 
 	if input.Title != nil {
-		title := strings.TrimSpace(*input.Title)
-		if title == "" {
-			return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidInput)
-		}
-		if len(title) > 255 {
-			return nil, fmt.Errorf("%w: title cannot exceed 255 characters", ErrInvalidInput)
-		}
-		order.Title = title
+		order.Title = *input.Title
 	}
 
 	if input.Description != nil {
-		description := strings.TrimSpace(*input.Description)
-		if len(description) > 5000 {
-			return nil, fmt.Errorf("%w: description cannot exceed 5000 characters", ErrInvalidInput)
-		}
-		order.Description = description
+		order.Description = *input.Description
 	}
 
 	if input.Category != nil {
-		if !input.Category.IsValid() {
-			return nil, fmt.Errorf("%w: unsupported category", ErrInvalidInput)
-		}
 		order.Category = *input.Category
 	}
 
 	if input.Priority != nil {
-		if !input.Priority.IsValid() {
-			return nil, fmt.Errorf("%w: unsupported priority", ErrInvalidInput)
-		}
 		order.Priority = *input.Priority
 	}
 
@@ -175,14 +148,10 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (
 
 	// Validate status values
 	if input.Status != nil {
-		if !input.Status.IsValid() {
-			return nil, fmt.Errorf("%w: unsupported status", ErrInvalidInput)
-		}
-
-		if !fromStatus.CanTransition(*input.Status) {
+		if !CanTransitionStatus(fromStatus, *input.Status) {
 			return nil, fmt.Errorf("invalid status transition")
 		}
-		if *input.Status == StatusAssigned && input.AssigneeID == nil {
+		if *input.Status == StatusAssigned {
 			return nil, fmt.Errorf("must designate assignee_id for this status transition")
 		}
 		// Update work order with new status
@@ -198,7 +167,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (
 
 	if input.AssigneeID != nil {
 		if input.Status != nil {
-			return nil, fmt.Errorf("invalid payload: status and assignee updates are mutually-exclu")
+			return nil, fmt.Errorf("invalid payload: status and assignee updates are mutually-exclusive")
 		}
 		// Validate the requested assignee exists
 		user, err := s.userRepo.Get(ctx, tx, *input.AssigneeID)
@@ -217,7 +186,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (
 		order.Status = StatusAssigned
 		toStatus = StatusAssigned
 
-		if !fromStatus.CanTransition(toStatus) {
+		if !CanTransitionStatus(fromStatus, toStatus) {
 			return nil, fmt.Errorf("invalid status transition")
 		}
 
@@ -231,10 +200,10 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (
 	}
 
 	// Determine audit event type using actual status transition.
-	eventType := "work_order.updated"
+	eventType := "updated"
 
 	if fromStatus != toStatus {
-		eventType = determineAuditEventType(fromStatus, toStatus)
+		eventType = determineAuditEventType(toStatus)
 	}
 
 	inputBytes, err := json.Marshal(input)
@@ -250,37 +219,31 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (
 		Details:     json.RawMessage(inputBytes),
 	}
 
-	blockchainPayload, err := s.recordEvent(ctx, tx, event)
+	// TODO: blockchain payload generation should be in outbox service
+	_, blockchainPayload, err := s.auditSvc.CreateEvent(ctx, tx, event)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create update audit event: %w", err)
+	}
+
+	nftOutboxPayload := outbox.Input{
+		TokenID:           order.TokenID,
+		EventID:           uuid.New(),
+		WorkOrderID:       blockchainPayload.WorkOrderID,
+		EventType:         blockchainPayload.EventType,
+		ContractEventType: blockchainPayload.ContractEventType,
+		PayloadHash:       blockchainPayload.PayloadHash,
+		RecipientAddress:  recipientAddress,
 	}
 
 	if assigneeChanged {
-		nftOutboxPayload := outbox.Input{
-			TokenID:           order.TokenID,
-			Operation:         outbox.OutboxOperationNFTTransfer,
-			EventID:           uuid.New(),
-			WorkOrderID:       blockchainPayload.WorkOrderID,
-			EventType:         blockchainPayload.EventType,
-			ContractEventType: blockchainPayload.ContractEventType,
-			PayloadHash:       blockchainPayload.PayloadHash,
-			RecipientAddress:  recipientAddress,
-		}
+		nftOutboxPayload.Operation = outbox.OutboxOperationNFTTransfer
 		if err := s.outboxSvc.CreateEvent(ctx, tx, nftOutboxPayload); err != nil {
-			return nil, fmt.Errorf("create NFT transfer event: %w", err)
+			return nil, fmt.Errorf("create NFT outbox event: %w", err)
 		}
 	} else if shouldBurnNFT {
-		nftOutboxPayload := outbox.Input{
-			TokenID:           order.TokenID,
-			Operation:         outbox.OutboxOperationNFTBurn,
-			EventID:           uuid.New(),
-			WorkOrderID:       blockchainPayload.WorkOrderID,
-			EventType:         blockchainPayload.EventType,
-			ContractEventType: blockchainPayload.ContractEventType,
-			PayloadHash:       blockchainPayload.PayloadHash,
-		}
+		nftOutboxPayload.Operation = outbox.OutboxOperationNFTBurn
 		if err := s.outboxSvc.CreateEvent(ctx, tx, nftOutboxPayload); err != nil {
-			return nil, fmt.Errorf("create NFT burn event: %w", err)
+			return nil, fmt.Errorf("create NFT outbox event: %w", err)
 		}
 	}
 
@@ -291,50 +254,58 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (
 	return order, nil
 }
 
-func (s *Service) recordEvent(ctx context.Context, tx pgx.Tx, event audit.Event) (*audit.BlockchainPayload, error) {
-	_, payload, err := s.auditSvc.CreateEvent(ctx, tx, event)
-	if err != nil {
-		return nil, fmt.Errorf("create audit event: %w", err)
+func CanTransitionStatus(from string, to string) bool {
+	transitions := map[string][]string{
+		StatusSubmitted: {
+			StatusInReview,
+			StatusClosed,
+		},
+		StatusInReview: {
+			StatusAssigned,
+			StatusClosed,
+		},
+		StatusAssigned: {
+			StatusAssigned,
+			StatusInProgress,
+			StatusClosed,
+		},
+		StatusInProgress: {
+			StatusCompleted,
+			StatusClosed,
+		},
+		StatusCompleted: {
+			StatusClosed,
+			StatusReopened,
+		},
+		StatusReopened: {
+			StatusInReview,
+			StatusClosed,
+		},
 	}
-
-	outboxInput := outbox.Input{
-		Operation:         outbox.OutboxOperationAudit,
-		EventID:           payload.EventID,
-		WorkOrderID:       payload.WorkOrderID,
-		EventType:         payload.EventType,
-		ContractEventType: payload.ContractEventType,
-		PayloadHash:       payload.PayloadHash,
-	}
-
-	if err := s.outboxSvc.CreateEvent(ctx, tx, outboxInput); err != nil {
-		return nil, fmt.Errorf("create outbox event: %w", err)
-	}
-
-	return payload, nil
+	fmt.Println(from)
+	fmt.Println(slices.Contains(transitions[from], to))
+	return slices.Contains(transitions[from], to)
 }
 
-func determineAuditEventType(previousStatus, newStatus Status) string {
+func determineAuditEventType(newStatus string) string {
 	switch newStatus {
 	case StatusAssigned:
-		if previousStatus != StatusAssigned {
-			return "work_order.assigned"
-		}
+		return "assigned"
 
 	case StatusInProgress:
-		return "work_order.started"
+		return "started"
 
 	case StatusInReview:
-		return "work_order.in_review"
+		return "in_review"
 
 	case StatusCompleted:
-		return "work_order.completed"
+		return "completed"
 
 	case StatusReopened:
-		return "work_order.reopened"
+		return "reopened"
 
 	case StatusClosed:
-		return "work_order.closed"
+		return "closed"
 	}
-
-	return "work_order.updated"
+	return "updated"
 }

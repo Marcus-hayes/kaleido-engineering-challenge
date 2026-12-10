@@ -2,6 +2,10 @@ basePath: /api/v1
 definitions:
   common.ErrorResponse:
     properties:
+      details:
+        additionalProperties:
+          type: string
+        type: object
       error:
         type: string
     type: object
@@ -12,22 +16,6 @@ definitions:
       id:
         type: string
     type: object
-  workorder.Category:
-    enum:
-    - hvac
-    - plumbing
-    - electrical
-    - roofing
-    - appliance
-    - general
-    type: string
-    x-enum-varnames:
-    - CategoryHVAC
-    - CategoryPlumbing
-    - CategoryElectrical
-    - CategoryRoofing
-    - CategoryAppliance
-    - CategoryGeneral
   workorder.CreateRequest:
     properties:
       category:
@@ -50,6 +38,8 @@ definitions:
       property_address:
         type: string
       title:
+        maxLength: 50
+        minLength: 3
         type: string
     required:
     - category
@@ -65,18 +55,6 @@ definitions:
           $ref: '#/definitions/workorder.Response'
         type: array
     type: object
-  workorder.Priority:
-    enum:
-    - low
-    - normal
-    - high
-    - urgent
-    type: string
-    x-enum-varnames:
-    - PriorityLow
-    - PriorityNormal
-    - PriorityHigh
-    - PriorityUrgent
   workorder.Response:
     properties:
       assignee_id:
@@ -104,37 +82,39 @@ definitions:
       updated_at:
         type: string
     type: object
-  workorder.Status:
-    enum:
-    - submitted
-    - in_review
-    - assigned
-    - in_progress
-    - completed
-    - closed
-    - reopened
-    type: string
-    x-enum-varnames:
-    - StatusSubmitted
-    - StatusInReview
-    - StatusAssigned
-    - StatusInProgress
-    - StatusCompleted
-    - StatusClosed
-    - StatusReopened
-  workorder.UpdateInput:
+  workorder.UpdateRequest:
     properties:
       assignee_id:
         type: string
       category:
-        $ref: '#/definitions/workorder.Category'
+        enum:
+        - plumbing
+        - electrical
+        - hvac
+        - appliance
+        - general
+        type: string
       description:
         type: string
       priority:
-        $ref: '#/definitions/workorder.Priority'
+        enum:
+        - low
+        - medium
+        - high
+        - urgent
+        type: string
       status:
-        $ref: '#/definitions/workorder.Status'
+        enum:
+        - submitted
+        - in_review
+        - in_progress
+        - completed
+        - reopened
+        - closed
+        type: string
       title:
+        maxLength: 50
+        minLength: 3
         type: string
     type: object
 info:
@@ -266,7 +246,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/workorder.UpdateInput'
+          $ref: '#/definitions/workorder.UpdateRequest'
       produces:
       - application/json
       responses:
